@@ -31,9 +31,14 @@
 
 ```bash
 git clone <this-repo> && cd teleagent-dashboard
+# 首次启动的管理员口令由环境变量提供（不要写进仓库）
+export TELEAGENT_ADMIN_PASSWORD='你的口令'
 docker compose up -d --build
 # 打开 http://<机器IP>:8580
 ```
+
+> 国内网络如果拉取基础镜像或 apk 包超时，仓库里的 Dockerfile 已改用
+> `docker.m.daocloud.io` + 中科大 apk 镜像 + `registry.npmjs.org`。
 
 ### 直接跑
 
