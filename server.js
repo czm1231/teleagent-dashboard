@@ -393,8 +393,21 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/user/notify/test' && req.method === 'POST') {
       const s = requireAuth(req, res, parsed); if (!s) return;
-      const r = await notifier.send('测试通知', '个人通知通道测试');
-      return json(res, r.ok ? { success: true } : { success: false, error: r.error || '未配置 webhook' });
+      const body = await readBody(req);
+      const saved = store.settings.notify || {};
+      // 测试时用弹窗里当前填写的值（不必先保存），并忽略开关状态
+      const cfg = {
+        enabled: true,
+        channel: body.channel || saved.channel || 'webhook',
+        webhookUrl: body.webhookUrl !== undefined ? body.webhookUrl : saved.webhookUrl,
+        secret: body.secret !== undefined ? body.secret : saved.secret,
+        customTitleTemplate: body.customTitleTemplate !== undefined ? body.customTitleTemplate : saved.customTitleTemplate,
+        customContentTemplate: body.customContentTemplate !== undefined ? body.customContentTemplate : saved.customContentTemplate,
+      };
+      const r = await notifier.send('测试通知', `个人通知通道测试 ${new Date().toLocaleString('zh-CN')}`, { cfg });
+      if (r.ok) return json(res, { success: true });
+      const msg = r.skipped ? (r.error || '未填写推送地址 / Token') : (r.error || '推送失败');
+      return json(res, { success: false, error: msg, message: msg });
     }
 
     // ---------- 通知测试 ----------
