@@ -1177,6 +1177,14 @@ input:checked + .slider:before {
   font-size: 11.5px;
 }
 
+.log-account {
+  color: #7c3aed;
+  margin-right: 5px;
+  font-weight: 700;
+  display: inline;
+  font-size: 11.5px;
+}
+
 .log-text {
   display: inline;
   word-break: break-word;

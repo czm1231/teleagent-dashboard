@@ -3936,15 +3936,6 @@ async function openSettingsModal() {
     if (document.getElementById("cron-task-time")) {
       document.getElementById("cron-task-time").value = c.executeTime || "01:20";
     }
-    const enableSub = c.enableSubCron === true;
-    if (document.getElementById("cron-enable-sub")) {
-      document.getElementById("cron-enable-sub").checked = enableSub;
-    }
-    if (document.getElementById("cron-sign")) document.getElementById("cron-sign").value = c.signCron || "";
-    if (document.getElementById("cron-aichat")) document.getElementById("cron-aichat").value = c.aiChatCron || "";
-    if (document.getElementById("cron-hang")) document.getElementById("cron-hang").value = c.cloudHangCron || "";
-    if (document.getElementById("cron-redeem")) document.getElementById("cron-redeem").value = c.redeemCron || "";
-    toggleSubCronInputs(enableSub);
 
     if (document.getElementById("set-allow-reg")) {
       document.getElementById("set-allow-reg").checked = settings.allowRegistration === true;
@@ -3959,17 +3950,6 @@ async function openSettingsModal() {
   }
 }
 
-function toggleSubCronInputs(enabled) {
-  const container = document.getElementById("sub-cron-inputs-container");
-  if (!container) return;
-  const inputs = container.querySelectorAll("input");
-  inputs.forEach(input => {
-    input.disabled = !enabled;
-    input.style.opacity = enabled ? "1" : "0.55";
-    input.style.background = enabled ? "#ffffff" : "#f1f5f9";
-  });
-}
-
 async function saveSettings() {
   const customTitle = document.getElementById("set-system-title") ? document.getElementById("set-system-title").value.trim() : "";
   const customSubtitle = document.getElementById("set-system-subtitle") ? document.getElementById("set-system-subtitle").value.trim() : "";
@@ -3981,12 +3961,7 @@ async function saveSettings() {
     allowRegistration: document.getElementById("set-allow-reg") ? document.getElementById("set-allow-reg").checked : false,
     defaultQuota: document.getElementById("set-default-quota") ? parseInt(document.getElementById("set-default-quota").value) || 2 : 2,
     cron: {
-      executeTime: document.getElementById("cron-task-time") ? document.getElementById("cron-task-time").value.trim() : "01:20",
-      enableSubCron: document.getElementById("cron-enable-sub") ? document.getElementById("cron-enable-sub").checked : false,
-      signCron: document.getElementById("cron-sign") ? document.getElementById("cron-sign").value.trim() : "",
-      aiChatCron: document.getElementById("cron-aichat") ? document.getElementById("cron-aichat").value.trim() : "",
-      cloudHangCron: document.getElementById("cron-hang") ? document.getElementById("cron-hang").value.trim() : "",
-      redeemCron: document.getElementById("cron-redeem") ? document.getElementById("cron-redeem").value.trim() : ""
+      executeTime: document.getElementById("cron-task-time") ? document.getElementById("cron-task-time").value.trim() : "08:05"
     }
   };
 
@@ -4212,13 +4187,7 @@ function switchLogFilter(filterType) {
 function shouldDisplayLogItem(item) {
   if (!item) return false;
 
-  // 1. 平台维度绝对隔离（三平台各自成流：天翼云 / 移动爱家 / 移动公众）
-  const isSystemOrAuth = item.source === 'System' || item.source === 'Auth' || item.source === 'Admin' || item.source === 'Notify';
-  if (!isSystemOrAuth) {
-    if (activePlatformFilter === 'ctyun' && item.platform !== 'ctyun') return false;
-    if (activePlatformFilter === 'ydpc' && item.platform !== 'ydpc') return false;
-    if (activePlatformFilter === 'ecloud' && item.platform !== 'ecloud') return false;
-  }
+  // 1. 本面板只有 TeleAgent 一个平台，日志流不再按平台隔离
 
   // 2. 业务事件维度过滤 (心跳/长连保活 vs 业务任务)
   //    【2026-09-23】CAGRAW（数据面保活）与 MQTT（官方长连链路）同属心跳保活类，
@@ -4270,7 +4239,11 @@ function logLineInnerHtml(item) {
   const repeatBadge = (item.repeatCount && item.repeatCount > 1)
     ? `<span class="badge-repeat">x${item.repeatCount}</span>`
     : '';
-  return `<span class="log-time">[${item.timestamp}]</span><span class="log-source">[${item.source}]</span><span class="log-text">${escapeHtml(item.message)}</span>${repeatBadge}`;
+  const accName = item.accountName ? String(item.accountName) : '';
+  const accPrefix = (accName && !String(item.message || '').startsWith(`[${accName}]`))
+    ? `<span class="log-account">[${escapeHtml(accName)}]</span>`
+    : '';
+  return `<span class="log-time">[${item.timestamp}]</span><span class="log-source">[${item.source}]</span>${accPrefix}<span class="log-text">${escapeHtml(item.message)}</span>${repeatBadge}`;
 }
 
 function createLogLineElement(item) {

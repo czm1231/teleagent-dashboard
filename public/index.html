@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>TeleAgent 云电脑多账号保活中心</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=20261128b">
 </head>
 <body>
   <div class="container">
@@ -120,12 +120,9 @@
         </div>
         
         <div class="log-header-controls">
-          <!-- 平台快速过滤子按钮 -->
+          <!-- 本面板只有 TeleAgent 一个平台，保留单一入口 -->
           <div class="log-filter-group" id="log-platform-group">
-            <button class="btn btn-sm btn-primary" id="tab-platform-all" onclick="switchPlatformFilter('all')">🌐 全部</button>
-            <button class="btn btn-sm" id="tab-platform-ctyun" onclick="switchPlatformFilter('ctyun')">☁️ 天翼云</button>
-            <button class="btn btn-sm" id="tab-platform-ydpc" onclick="switchPlatformFilter('ydpc')">🏠 移动爱家</button>
-            <button class="btn btn-sm" id="tab-platform-ecloud" onclick="switchPlatformFilter('ecloud')">📡 移动公众</button>
+            <button class="btn btn-sm btn-primary" id="tab-platform-all" onclick="switchPlatformFilter('all')">🤖 TeleAgent</button>
           </div>
 
           <!-- 业务事件子按钮（【2026-09-24 用户要求·第三轮】顺序 = 全部 → 心跳保活 → 任务，且默认选中「全部」） -->
@@ -563,45 +560,12 @@
         <button class="modal-close" onclick="closeModal('settings-modal')">&times;</button>
       </div>
       <div class="modal-body">
-        <h4 style="font-size: 14px; margin-top: 4px; color: var(--accent);">⏰ 精准时间点自动化调度 (北京时间，零空转超低功耗模式)</h4>
+        <h4 style="font-size: 14px; margin-top: 4px; color: var(--accent);">⏰ 每日积分自动领取 (北京时间)</h4>
         <div class="form-group">
-          <label>每日任务准时触发时间点 (主调度中心)</label>
-          <input type="text" class="form-control" id="cron-task-time" value="01:20" placeholder="01:20">
-          <div class="form-text">【主调度兜底规则】支持设定单个或多个时间点（如 <code>01:20</code> 或 <code>01:20, 12:00</code>）。到达设定时间触发所有账号中<b>未配置分项 Cron 的任务分项</b>；已配置分项 Cron 的分项由其自身规则精准管辖，主时间点自动跳过，绝不重复执行。支持重启补跑兜底！</div>
+          <label>每日领取积分时间点</label>
+          <input type="text" class="form-control" id="cron-task-time" value="08:05" placeholder="08:05">
+          <div class="form-text">到达该时间点自动为所有启用账号领取福利社积分，每个账号每日只领一次；支持多个时间点（如 <code>08:05, 20:05</code>），当天已领过的账号自动跳过。</div>
         </div>
-        <details style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px; cursor: pointer;" id="details-sub-cron">
-          <summary style="font-weight: 500; color: var(--text);">高级：分项 Cron 表达式自定义 (精准管辖规则)</summary>
-          <div style="margin-top: 6px; padding: 12px; background: #f8fafc; border-radius: 6px; border: 1px solid var(--border);">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed var(--border);">
-              <span style="font-size: 13px; font-weight: 600; color: #0f172a;">启用分项 Cron 独立管辖规则</span>
-              <label class="switch">
-                <input type="checkbox" id="cron-enable-sub" onchange="toggleSubCronInputs(this.checked)">
-                <span class="slider"></span>
-              </label>
-            </div>
-            <div style="color: #475569; margin-bottom: 8px; line-height: 1.5;">
-              优先级说明：未启动本开关，或启动但未填写任何具体规则时，<b>所有分项一律以上方主调度中心的时间节点为准</b>；一旦某分项填写了 Cron 表达式，<b>该分项即完全由自己的 Cron 精准管辖</b>，主调度时间点到点时自动跳过该分项，仅在 Cron 匹配的时间点独立触发，互不干扰、绝不重复执行。开机补跑同样遵循此管辖规则。
-            </div>
-            <div id="sub-cron-inputs-container">
-              <div class="form-group">
-                <label>每日签到打卡 Cron</label>
-                <input type="text" class="form-control" id="cron-sign" placeholder="0 2 * * *">
-              </div>
-              <div class="form-group">
-                <label>AI 智能对话积分 Cron</label>
-                <input type="text" class="form-control" id="cron-aichat" placeholder="0 3,20 * * *">
-              </div>
-              <div class="form-group">
-                <label>云电脑挂机守护 Cron</label>
-                <input type="text" class="form-control" id="cron-hang" placeholder="0 4,6 * * *">
-              </div>
-              <div class="form-group">
-                <label>自动兑换与抽奖检查 Cron</label>
-                <input type="text" class="form-control" id="cron-redeem" placeholder="0 7 * * *">
-              </div>
-            </div>
-          </div>
-        </details>
 
         <h4 style="font-size: 14px; margin-top: 14px; color: var(--accent);">🏷️ 平台与品牌个性化</h4>
         <div class="form-group">
@@ -1021,7 +985,6 @@
             <div style="color: #64748b; font-size: 12px;">发布时间：2026-09-12</div>
           </div>
           <ul style="padding-left: 18px; display: flex; flex-direction: column; gap: 6px; margin: 0;">
-            <li><b>⏰ 分项 Cron 独立调度解耦</b>：分项 Cron 规则与主调度时间点彻底解耦，配置分项 Cron 后主时间点自动跳过对应分项，开机补跑按分项精准执行，绝不抢跑重复执行。</li>
             <li><b>🎁 单笔原子总积分兑换引擎</b>：兑换多数量商品（如 10G 数据盘、30 天升配包）单笔直传总积分，云端原子化合并出单，彻底消除多件连续下单时的云端异步扩容锁定冲突。</li>
             <li><b>🎯 全品类奖项绑定规则对齐</b>：升配包与数据盘扩容强制绑定云电脑，智库、云手机与游戏电脑直发型商品自动绑定手机号，不再误报未找到云电脑。</li>
             <li><b>🔑 管理员改名与防重建加固</b>：按角色判定管理员存在性，管理员改名或删除后系统不再重复生成默认 admin，改名实时日志变量精准对应。</li>
@@ -1070,7 +1033,7 @@
   <!-- Toast 浮动提示容器 -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=20261128b"></script>
   <script src="/static/teleagent.js"></script>
 </body>
 </html>

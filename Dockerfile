@@ -1,6 +1,8 @@
-FROM node:22-alpine
+FROM docker.m.daocloud.io/library/node:22-alpine
 
-RUN apk add --no-cache tzdata \
+# apk 源换中科大（Alpine 官方源在国内常超时），再装时区数据
+RUN sed -i 's#dl-cdn.alpinelinux.org#mirrors.ustc.edu.cn#g' /etc/apk/repositories \
+    && apk add --no-cache tzdata \
     && cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime \
     && echo "Asia/Shanghai" > /etc/timezone
 
@@ -8,7 +10,7 @@ ENV TZ=Asia/Shanghai NODE_ENV=production
 
 WORKDIR /app
 COPY package.json package-lock.json* ./
-RUN npm install --omit=dev --registry=https://registry.npmmirror.com && npm cache clean --force
+RUN npm install --omit=dev --registry=https://registry.npmjs.org && npm cache clean --force
 COPY . .
 
 ENV PORT=8580
