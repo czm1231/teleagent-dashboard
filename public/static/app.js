@@ -276,7 +276,7 @@ function openPointsDetailModal() {
     item.style.cssText = "background:var(--bg-surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; box-shadow:var(--shadow-sm);";
 
     let taskRows = (acc.tasks || []).map(t => {
-      const isDone = t.completed || t.points > 0;
+      const isDone = t.completed === true;
       return `
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px; padding:8px 0; border-bottom:1px dashed #e2e8f0;">
           <div style="display:flex; align-items:center; gap:8px;">
