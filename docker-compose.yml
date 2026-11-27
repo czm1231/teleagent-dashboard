@@ -4,6 +4,8 @@ services:
     image: teleagent-multi:latest
     container_name: teleagent-multi-dashboard
     restart: unless-stopped
+    # host 网络：容器直接使用宿主网络栈，无需端口映射，DNS 也沿用宿主配置
+    network_mode: host
     environment:
       TZ: Asia/Shanghai
       PORT: "8580"
@@ -11,15 +13,10 @@ services:
       # 首次启动创建的面板管理员口令（之后以 data/app_config.json 里保存的为准）
       # 本地部署时通过 shell 环境变量或同目录 .env 提供，不要把真实口令写进仓库
       TELEAGENT_ADMIN_PASSWORD: "${TELEAGENT_ADMIN_PASSWORD:-change-me-please}"
-      # 容器内 DNS 偶发 EAI_AGAIN：固定宿主 resolv 并优先 A 记录
+      # host 网络沿用宿主 DNS；仍保留该参数，优先解析 A 记录避免 EAI_AGAIN
       NODE_OPTIONS: "--dns-result-order=ipv4first"
-    dns:
-      - 223.5.5.5
-      - 119.29.29.29
     volumes:
       - ./data:/app/data
-    ports:
-      - "8580:8580"
     logging:
       driver: json-file
       options:
