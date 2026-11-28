@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>TeleAgent 云电脑多账号保活中心</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261128d">
+  <link rel="stylesheet" href="/static/style.css?v=20261128e">
 </head>
 <body>
   <div class="container">
@@ -679,16 +679,20 @@
       <div class="modal-body">
         <div style="background: #ffffff; padding: 14px; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
           <h4 style="font-size: 14px; font-weight: 700; color: #0f172a; margin-bottom: 6px;">📥 导出配置备份 (JSON)</h4>
-          <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px;">
-            一键下载当前名下所有天翼云账号、分辨率、自动兑换与系统设置的完整 JSON 备份文件。
+          <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px;">
+            导出所有天翼云账号、分辨率、自动兑换、通知与系统设置。管理员登录口令不会写入备份。
           </p>
+          <label style="display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; cursor: pointer;">
+            <input type="checkbox" id="export-plain-cred" style="margin-top: 2px;">
+            <span>导出明文凭据（换设备还原时勾选）<br>默认用本机主密钥加密，只有同一 data 目录的实例能还原；明文文件含账号密码与登录 token，请勿外传。</span>
+          </label>
           <button class="btn btn-primary" onclick="exportConfigJson()">⬇️ 导出并下载配置文件</button>
         </div>
 
         <div style="background: #ffffff; padding: 14px; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.02); margin-top: 10px;">
           <h4 style="font-size: 14px; font-weight: 700; color: #0f172a; margin-bottom: 6px;">📤 导入还原配置 (JSON)</h4>
           <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px;">
-            上传之前备份的 JSON 文件即可一键批量导入所有账号，系统将自动唤醒所有云电脑长连接保活！
+            上传备份的 JSON 文件即可批量导入账号，导入后立即生效（保活与登录无需重启）。导入前会自动把当前配置快照到 data/backups/。
           </p>
           <div class="form-group" style="margin-bottom: 10px;">
             <label>导入模式</label>
@@ -701,6 +705,19 @@
           <div style="display: flex; gap: 10px; align-items: center;">
             <button class="btn btn-success" onclick="document.getElementById('import-file-input').click()">📂 选择并上传 JSON 文件</button>
             <span id="import-file-name" style="font-size: 12.5px; color: var(--text-muted);">未选择文件</span>
+          </div>
+        </div>
+      </div>
+        <div style="background: #ffffff; padding: 14px; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.02); margin-top: 10px;">
+          <h4 style="font-size: 14px; font-weight: 700; color: #0f172a; margin-bottom: 6px;">♻️ 导入前自动快照</h4>
+          <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px;">
+            每次导入或还原前都会自动保存当时的配置，最多保留最近 20 份。导入结果不对时选一份还原即可回滚。
+          </p>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <select class="form-control" id="restore-snapshot-select" style="flex: 1;">
+              <option value="">加载中…</option>
+            </select>
+            <button class="btn" onclick="restoreSnapshot()">↩️ 还原</button>
           </div>
         </div>
       </div>
@@ -1033,7 +1050,7 @@
   <!-- Toast 浮动提示容器 -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script src="/static/app.js?v=20261128d"></script>
+  <script src="/static/app.js?v=20261128e"></script>
   <script src="/static/teleagent.js"></script>
 </body>
 </html>

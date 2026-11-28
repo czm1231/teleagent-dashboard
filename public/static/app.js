@@ -4501,18 +4501,22 @@ function openBackupModal() {
   document.getElementById("import-file-name").innerText = "未选择文件";
   document.getElementById("import-file-input").value = "";
   openModal("backup-modal");
+  loadSnapshots();
 }
 
 async function exportConfigJson() {
   try {
-    showToast("正在导出配置...", "info");
-    const res = await authFetch("/api/config/export");
+    const plainBox = document.getElementById("export-plain-cred");
+    const plain = !!(plainBox && plainBox.checked);
+    if (plain && !confirm("明文备份包含账号密码与登录 token，泄露即可直接接管账号。\n\n确认导出明文版本吗？")) return;
+    showToast(plain ? "正在导出明文配置..." : "正在导出加密配置...", "info");
+    const res = await authFetch(`/api/config/export${plain ? "?plain=1" : ""}`);
     if (!res.ok) throw new Error("导出失败");
     const blob = await res.blob();
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `ctyun_config_backup_${new Date().toISOString().substring(0, 10)}.json`;
+    a.download = `teleagent-backup-${new Date().toISOString().substring(0, 10)}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -4538,7 +4542,9 @@ function handleFileSelected(input) {
       }
       const mode = document.getElementById("import-mode-select").value;
       const count = json.accounts.length;
-      if (!confirm(`检测到文件中包含 ${count} 个云电脑账号，确认使用【${mode === 'merge' ? '增量合并' : '完全覆盖'}】模式导入吗？`)) {
+      const cred = json.meta && json.meta.credential === "plaintext" ? "明文凭据（可在任意设备还原）" : "加密凭据（仅同一 data 目录可解密）";
+      const mergeTip = mode === 'merge' ? "保留现有账号，同手机号的账号会被文件里的配置更新" : "清空当前账号列表，完全以文件为准";
+      if (!confirm(`检测到文件中包含 ${count} 个云电脑账号。\n\n模式：${mergeTip}\n凭据：${cred}\n\n导入前会自动快照当前配置，确认导入吗？`)) {
         return;
       }
 
@@ -4550,8 +4556,7 @@ function handleFileSelected(input) {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        showToast(data.message || "导入成功！已自动上线长连接保活", "success");
-        closeModal("backup-modal");
+        showToast(data.message || "导入成功", "success");
         await loadAccounts();
       } else {
         showToast("导入失败: " + (data.error || "未知异常"), "error");
@@ -4561,6 +4566,56 @@ function handleFileSelected(input) {
     }
   };
   reader.readAsText(file);
+}
+
+async function loadSnapshots() {
+  const sel = document.getElementById("restore-snapshot-select");
+  if (!sel) return;
+  try {
+    const res = await authFetch("/api/config/backups");
+    const data = await res.json();
+    const list = (data && data.backups) || [];
+    if (!list.length) {
+      sel.innerHTML = '<option value="">暂无自动快照（导入过一次后才会生成）</option>';
+      return;
+    }
+    sel.innerHTML = list.map((b) => {
+      const t = new Date(b.mtime).toLocaleString("zh-CN");
+      const kb = (b.size / 1024).toFixed(1);
+      return `<option value="${escapeHtml(b.name)}">${escapeHtml(t)} · ${kb} KB</option>`;
+    }).join("");
+  } catch (e) {
+    sel.innerHTML = '<option value="">快照列表加载失败</option>';
+  }
+}
+
+async function restoreSnapshot() {
+  const sel = document.getElementById("restore-snapshot-select");
+  const name = sel && sel.value;
+  if (!name) {
+    showToast("请先选择一个快照", "warning");
+    return;
+  }
+  const label = sel.options[sel.selectedIndex].textContent;
+  if (!confirm(`将用快照「${label}」完全覆盖当前配置（账号、设置）。\n\n还原前同样会自动快照当前配置，确认还原吗？`)) return;
+  showToast("正在还原配置...", "info");
+  try {
+    const res = await authFetch("/api/config/restore", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      showToast(data.message || "还原成功", "success");
+      await loadAccounts();
+      await loadSnapshots();
+    } else {
+      showToast("还原失败: " + (data.error || "未知异常"), "error");
+    }
+  } catch (e) {
+    showToast("还原失败: " + e.message, "error");
+  }
 }
 
 // ==========================================

@@ -12,6 +12,7 @@ const LogBus = require('./lib/logbus');
 const Notifier = require('./lib/notifier');
 const { DashboardAuth } = require('./lib/dashauth');
 const AccountManager = require('./lib/accounts');
+const Backup = require('./lib/backup');
 const { accountView, dashboardStatus } = require('./lib/views');
 const { todayCST } = require('./lib/runtime');
 
@@ -450,29 +451,62 @@ const server = http.createServer(async (req, res) => {
     // ---------- 配置导入导出 ----------
     if (p === '/api/config/export') {
       const s = requireAuth(req, res, parsed); if (!s) return;
-      const clone = JSON.parse(JSON.stringify(store.cfg));
-      for (const a of clone.accounts) {
-        if (a.password) a.password = store.encrypt(a.password);
-        if (a.jwt) a.jwt = store.encrypt(a.jwt);
-      }
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="teleagent-config.json"' });
-      return res.end(JSON.stringify(clone, null, 2));
+      const plain = parsed.searchParams.get('plain') === '1';
+      const data = Backup.buildExport(store, { plain });
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+      logbus.push('System', `已导出配置：${data.accounts.length} 个账号（凭据${plain ? '明文' : '加密'}）`);
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="teleagent-backup-${stamp}.json"`,
+      });
+      return res.end(JSON.stringify(data, null, 2));
     }
     if (p === '/api/config/import' && req.method === 'POST') {
       const s = requireAuth(req, res, parsed); if (!s) return;
-      const body = await readBody(req);
-      if (!body || !Array.isArray(body.accounts)) return json(res, { error: '配置格式不正确' }, 400);
-      for (const a of body.accounts) {
-        if (a.password) a.password = store.decrypt(a.password);
-        if (a.jwt) a.jwt = store.decrypt(a.jwt);
-        a.stats = a.stats || {};
-        a.features = { keepAlive: true, autoSign: true, aiChat: false, cloudHang: false, autoRedeem: false, autoBoot: true, ...(a.features || {}) };
+      const body = await readBody(req, 8 * 1024 * 1024);
+      try {
+        const r = Backup.importConfig(store, manager, body);
+        logbus.push('System', `已导入配置（${r.mode === 'merge' ? '增量合并' : '完全覆盖'}）：新增 ${r.added}、更新 ${r.updated}、移除 ${r.removed}，当前 ${r.accounts} 个账号`, 'warning');
+        const parts = [`导入完成，当前 ${r.accounts} 个账号`];
+        if (r.added) parts.push(`新增 ${r.added}`);
+        if (r.updated) parts.push(`更新 ${r.updated}`);
+        if (r.removed) parts.push(`移除 ${r.removed}`);
+        if (r.undecryptable) parts.push(`${r.undecryptable} 个账号凭据无法解密（加密备份来自其他设备），请重新填写密码`);
+        if (r.reload.pendingLogin) parts.push(`${r.reload.pendingLogin} 个账号正在用已保存的密码自动登录`);
+        if (r.snapshot) parts.push(`导入前的配置已快照到 data/backups/`);
+        return json(res, { success: true, ...r, message: parts.join('；') });
+      } catch (e) {
+        return json(res, { error: e.message }, 400);
       }
-      store.cfg.accounts = body.accounts;
-      if (body.settings) store.cfg.settings = { ...store.settings, ...body.settings };
-      store.save();
-      logbus.push('System', `已导入 ${body.accounts.length} 个账号配置（重启后完全生效）`, 'warning');
-      return json(res, { success: true, accounts: body.accounts.length });
+    }
+    if (p === '/api/config/backups' && req.method === 'GET') {
+      const s = requireAuth(req, res, parsed); if (!s) return;
+      return json(res, { backups: Backup.listSnapshots(store) });
+    }
+    if (p === '/api/config/restore' && req.method === 'POST') {
+      const s = requireAuth(req, res, parsed); if (!s) return;
+      const body = await readBody(req);
+      const name = String((body && body.name) || '');
+      if (!Backup.SNAPSHOT_RE.test(name)) return json(res, { error: '备份文件名不合法' }, 400);
+      const dir = require('path').join(store.dataDir, 'backups');
+      let raw;
+      try {
+        raw = JSON.parse(fs.readFileSync(require('path').join(dir, name), 'utf8'));
+      } catch {
+        return json(res, { error: '备份文件不存在或已损坏' }, 404);
+      }
+      try {
+        const r = Backup.importConfig(store, manager, { ...raw, mode: 'overwrite' });
+        logbus.push('System', `已从快照 ${name} 还原配置：${r.accounts} 个账号`, 'warning');
+        return json(res, {
+          success: true,
+          ...r,
+          message: `已还原到 ${name}：当前 ${r.accounts} 个账号${r.reload.started ? `，${r.reload.started} 个账号保活已启动` : ''}${r.reload.pendingLogin ? `，${r.reload.pendingLogin} 个账号正在自动登录` : ''}`,
+        });
+      } catch (e) {
+        return json(res, { error: e.message }, 400);
+      }
     }
 
     if (p === '/api/device/generate') return json(res, { deviceCode: `ta_${Date.now().toString(36)}` });
