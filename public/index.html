@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>TeleAgent 云电脑多账号保活中心</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261128g">
+  <link rel="stylesheet" href="/static/style.css?v=20261128h">
 </head>
 <body>
   <div class="container">
@@ -799,8 +799,8 @@
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; align-items: end;">
             <div class="form-group" style="margin-bottom: 0;">
-              <label>保留份数</label>
-              <input type="number" class="form-control" id="bk-keep" min="1" max="500" value="30">
+              <label>保留份数（1–500）</label>
+              <input type="number" class="form-control" id="bk-keep" min="1" max="500" step="1" value="30">
             </div>
             <label style="display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--text-muted); cursor: pointer; padding-bottom: 8px;">
               <input type="checkbox" id="bk-plain">
@@ -1141,7 +1141,7 @@
   <!-- Toast 浮动提示容器 -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script src="/static/app.js?v=20261128g"></script>
+  <script src="/static/app.js?v=20261128h"></script>
   <script src="/static/teleagent.js"></script>
 </body>
 </html>

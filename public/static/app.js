@@ -4569,6 +4569,29 @@ async function loadBackupSettings() {
   }
 }
 
+// 保留份数上限：服务端夹在 1..500，超限时前端直接提示并把输入框改成 500
+const BACKUP_KEEP_MIN = 1;
+const BACKUP_KEEP_MAX = 500;
+let backupKeepAdjust = null;
+
+function normalizeKeepValue(raw) {
+  const txt = String(raw == null ? "" : raw).trim();
+  if (!txt) return { value: 30, adjusted: true };
+  const n = Math.trunc(Number(txt));
+  if (!Number.isFinite(n)) return { value: 30, adjusted: true };
+  if (n < BACKUP_KEEP_MIN) return { value: BACKUP_KEEP_MIN, adjusted: true };
+  if (n > BACKUP_KEEP_MAX) return { value: BACKUP_KEEP_MAX, adjusted: true };
+  return { value: n, adjusted: false };
+}
+
+// 保存成功后提示保留份数被调整过（避免服务端静默夹到 500，用户看不懂为什么备份变少）
+function backupKeepNotice() {
+  if (!backupKeepAdjust) return "";
+  const msg = `保留份数需在 ${BACKUP_KEEP_MIN}–${BACKUP_KEEP_MAX} 之间，已自动调整为 ${backupKeepAdjust}`;
+  backupKeepAdjust = null;
+  return msg;
+}
+
 function collectBackupSettings() {
   const val = (id) => {
     const el = document.getElementById(id);
@@ -4582,13 +4605,19 @@ function collectBackupSettings() {
     const el = document.getElementById(id);
     return !!(el && el.checked);
   };
+  const keepValue = normalizeKeepValue(val("bk-keep"));
+  const keepEl = document.getElementById("bk-keep");
+  if (keepEl && keepValue.adjusted) {
+    keepEl.value = keepValue.value;
+    backupKeepAdjust = keepValue.value;
+  }
   const payload = {
     enabled: checked("bk-enabled"),
     url: String(val("bk-url") || "").trim(),
     username: String(val("bk-user") || "").trim(),
     dir: String(val("bk-dir") || "").trim(),
     plain: checked("bk-plain"),
-    keep: num("bk-keep", 30),
+    keep: keepValue.value,
     clearPassword: checked("bk-clear-pass"),
     schedule: {
       freq: val("bk-freq") || "daily",
@@ -4621,7 +4650,8 @@ async function saveBackupSettings() {
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || "保存失败");
     afterBackupSaved(d);
-    showToast("✅ 备份设置已保存", "success");
+    const keepMsg = backupKeepNotice();
+    showToast(keepMsg ? `✅ 备份设置已保存（${keepMsg}）` : "✅ 备份设置已保存", keepMsg ? "warning" : "success");
   } catch (e) {
     showToast("保存失败: " + e.message, "error");
   }
@@ -4664,7 +4694,11 @@ async function testWebdavBackup() {
     const res = await authFetch("/api/settings/backup/test", { method: "POST" });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || "连接失败");
-    showToast(`✅ 已保存，连接成功，目录：${d.dirUrl}`, "success");
+    const keepMsg = backupKeepNotice();
+    showToast(
+      `✅ 已保存，连接成功，目录：${d.dirUrl}${keepMsg ? `（${keepMsg}）` : ""}`,
+      keepMsg ? "warning" : "success"
+    );
   } catch (e) {
     showToast("保存并测试失败: " + e.message, "error");
   }
