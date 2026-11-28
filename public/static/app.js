@@ -3995,8 +3995,8 @@ async function saveSettings() {
 // 8.5 个人消息通知推送设置 (所有用户通用)
 // 通知事件类型：与后端 lib/notifier.js 的 EVENT_TYPES 保持一致
 const USER_NOTIFY_EVENTS = [
-  { key: "down", label: "云电脑掉线（正在拉起）" },
-  { key: "up", label: "云电脑已自动恢复" },
+  { key: "down", label: "云电脑关机（已自动开机保活）" },
+  { key: "up", label: "云电脑已自动开机恢复" },
   { key: "keepaliveFail", label: "保活失败" },
   { key: "logout", label: "登录失效" },
   { key: "pointsOk", label: "每日积分领取成功" },
