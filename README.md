@@ -116,6 +116,21 @@ PORT=8580 node server.js
 - 每次导入/还原前会自动把当前配置快照到 `data/backups/pre-import-<时间>.json`，保留最近 20 份。
 - 面板弹窗底部可直接选一份快照还原；对应接口 `GET /api/config/backups`、`POST /api/config/restore`。
 
+### 定时备份到 WebDAV
+
+在同一个弹窗里可以把备份按计划自动上传到 WebDAV（Nextcloud、群晖、坚果云等都行）：
+
+- 填 WebDAV 地址（含协议，如 `https://dav.example.com/remote.php/dav/files/用户名`）、用户名、密码、远程目录（默认 `/teleagent-backup`）。
+- 频率支持每天 / 每周（周一到周日）/ 每月（第几天，遇到小月自动取月末）/ 每年（某月某日），时间精确到时分秒。
+- 「保留份数」按文件名排序只保留最近 N 份，更早的自动删除；只处理 `teleagent-backup-*.json`，不会动目录里的其他文件。
+- 备份文件统一命名 `teleagent-backup-YYYYMMDD-HHMMSS.json`（8 位日期 + 6 位时分秒，本地时间）。
+- 默认上传**加密凭据**，换设备还原时勾选「上传明文凭据」。
+- WebDAV 密码用本机主密钥加密后存进 `app_config.json`，接口只回 `passwordSet`，不回显密码；留空表示不修改，勾「清空已保存的密码」才清除。
+- 弹窗底部显示上次结果与下次执行时间，也可以点「测试连接」「立即备份」手动验证一遍。
+- 成功/失败会按通知页勾选的「配置备份成功」「配置备份失败」推送（失败 30 分钟内去重）。
+
+接口：`GET /api/settings/backup`、`PUT /api/settings/backup`、`POST /api/settings/backup/test`、`POST /api/settings/backup/run`。
+
 ## 更新
 
 ```bash
