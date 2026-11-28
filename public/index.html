@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>TeleAgent 云电脑多账号保活中心</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261128e">
+  <link rel="stylesheet" href="/static/style.css?v=20261128f">
 </head>
 <body>
   <div class="container">
@@ -671,7 +671,7 @@
 
   <!-- 配置备份与还原模态框 -->
   <div class="modal-backdrop hidden" id="backup-modal">
-    <div class="modal" style="max-width: 600px;">
+    <div class="modal" style="max-width: 620px;">
       <div class="modal-header">
         <h3>📦 配置导出与备份还原</h3>
         <button class="modal-close" onclick="closeModal('backup-modal')">&times;</button>
@@ -680,7 +680,7 @@
         <div style="background: #ffffff; padding: 14px; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
           <h4 style="font-size: 14px; font-weight: 700; color: #0f172a; margin-bottom: 6px;">📥 导出配置备份 (JSON)</h4>
           <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px;">
-            导出所有天翼云账号、分辨率、自动兑换、通知与系统设置。管理员登录口令不会写入备份。
+            导出所有 TeleAgent 账号、分辨率、自动兑换、通知与系统设置。管理员登录口令不会写入备份。
           </p>
           <label style="display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; cursor: pointer;">
             <input type="checkbox" id="export-plain-cred" style="margin-top: 2px;">
@@ -707,7 +707,7 @@
             <span id="import-file-name" style="font-size: 12.5px; color: var(--text-muted);">未选择文件</span>
           </div>
         </div>
-      </div>
+
         <div style="background: #ffffff; padding: 14px; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.02); margin-top: 10px;">
           <h4 style="font-size: 14px; font-weight: 700; color: #0f172a; margin-bottom: 6px;">♻️ 导入前自动快照</h4>
           <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px;">
@@ -719,6 +719,100 @@
             </select>
             <button class="btn" onclick="restoreSnapshot()">↩️ 还原</button>
           </div>
+        </div>
+
+        <div style="background: #ffffff; padding: 14px; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.02); margin-top: 10px;">
+          <h4 style="font-size: 14px; font-weight: 700; color: #0f172a; margin-bottom: 6px;">☁️ WebDAV 定时备份</h4>
+          <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px;">
+            按设定的时间把配置导出并上传到 WebDAV 目录，文件名统一为 <code>teleagent-backup-年月日-时分秒.json</code>。
+          </p>
+          <label style="display: flex; gap: 8px; align-items: center; font-size: 13px; color: #0f172a; margin-bottom: 10px; cursor: pointer;">
+            <input type="checkbox" id="bk-enabled">
+            <span>启用定时备份</span>
+          </label>
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label>WebDAV 地址</label>
+            <input type="text" class="form-control" id="bk-url" placeholder="https://dav.example.com/remote.php/dav/files/用户名">
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>用户名</label>
+              <input type="text" class="form-control" id="bk-user" autocomplete="off">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>密码</label>
+              <input type="password" class="form-control" id="bk-pass" autocomplete="new-password" placeholder="未设置">
+            </div>
+          </div>
+          <label style="display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--text-muted); margin: 6px 0 10px; cursor: pointer;">
+            <input type="checkbox" id="bk-clear-pass">
+            <span>清空已保存的密码</span>
+          </label>
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label>远程目录</label>
+            <input type="text" class="form-control" id="bk-dir" placeholder="/teleagent-backup">
+          </div>
+          <div style="display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 8px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>频率</label>
+              <select class="form-control" id="bk-freq" onchange="updateBackupFreqUi()">
+                <option value="daily">每天</option>
+                <option value="weekly">每周</option>
+                <option value="monthly">每月</option>
+                <option value="yearly">每年</option>
+              </select>
+            </div>
+            <div class="form-group" id="bk-weekday-wrap" style="margin-bottom: 0;">
+              <label>星期</label>
+              <select class="form-control" id="bk-weekday">
+                <option value="1">周一</option>
+                <option value="2">周二</option>
+                <option value="3">周三</option>
+                <option value="4">周四</option>
+                <option value="5">周五</option>
+                <option value="6">周六</option>
+                <option value="7">周日</option>
+              </select>
+            </div>
+            <div class="form-group" id="bk-month-wrap" style="margin-bottom: 0;">
+              <label>月份</label>
+              <input type="number" class="form-control" id="bk-month" min="1" max="12" value="1">
+            </div>
+            <div class="form-group" id="bk-day-wrap" style="margin-bottom: 0;">
+              <label>第几天</label>
+              <input type="number" class="form-control" id="bk-day" min="1" max="31" value="1">
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>时</label>
+              <input type="number" class="form-control" id="bk-hour" min="0" max="23" value="3">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>分</label>
+              <input type="number" class="form-control" id="bk-minute" min="0" max="59" value="0">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>秒</label>
+              <input type="number" class="form-control" id="bk-second" min="0" max="59" value="0">
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; align-items: end;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>保留份数</label>
+              <input type="number" class="form-control" id="bk-keep" min="1" max="500" value="30">
+            </div>
+            <label style="display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--text-muted); cursor: pointer; padding-bottom: 8px;">
+              <input type="checkbox" id="bk-plain">
+              <span>上传明文凭据</span>
+            </label>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px;">
+            <button class="btn btn-primary" onclick="saveBackupSettings()">💾 保存设置</button>
+            <button class="btn" onclick="testWebdavBackup()">🔌 测试连接</button>
+            <button class="btn btn-success" onclick="runBackupNow()">☁️ 立即备份</button>
+          </div>
+          <p id="bk-status" style="font-size: 12px; color: var(--text-muted); margin: 10px 0 0; line-height: 1.6;"></p>
         </div>
       </div>
       <div class="modal-footer">
@@ -1050,7 +1144,7 @@
   <!-- Toast 浮动提示容器 -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script src="/static/app.js?v=20261128e"></script>
+  <script src="/static/app.js?v=20261128f"></script>
   <script src="/static/teleagent.js"></script>
 </body>
 </html>

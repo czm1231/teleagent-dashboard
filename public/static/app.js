@@ -4005,6 +4005,8 @@ const USER_NOTIFY_EVENTS = [
   { key: "rebuild", label: "重置云电脑已下发" },
   { key: "restartPlan", label: "定时重启执行" },
   { key: "restartPlanFail", label: "定时重启失败" },
+  { key: "backupOk", label: "配置备份成功" },
+  { key: "backupFail", label: "配置备份失败" },
 ];
 
 function renderUserNotifyEvents(events) {
@@ -4502,6 +4504,161 @@ function openBackupModal() {
   document.getElementById("import-file-input").value = "";
   openModal("backup-modal");
   loadSnapshots();
+  loadBackupSettings();
+}
+
+// 统一备份文件名：teleagent-backup-YYYYMMDD-HHMMSS.json（本地时间）
+function backupStampName() {
+  const p = (n) => String(n).padStart(2, "0");
+  const now = new Date();
+  const d = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}`;
+  const t = `${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
+  return `teleagent-backup-${d}-${t}.json`;
+}
+
+function updateBackupFreqUi() {
+  const freqEl = document.getElementById("bk-freq");
+  if (!freqEl) return;
+  const freq = freqEl.value;
+  const set = (id, show) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = show ? "" : "none";
+  };
+  set("bk-weekday-wrap", freq === "weekly");
+  set("bk-day-wrap", freq === "monthly" || freq === "yearly");
+  set("bk-month-wrap", freq === "yearly");
+}
+
+function renderBackupStatus(d) {
+  const box = document.getElementById("bk-status");
+  if (!box || !d) return;
+  const fmt = (v) => (v ? new Date(v).toLocaleString("zh-CN") : "—");
+  const next = d.nextRunAt ? fmt(d.nextRunAt) : (d.enabled ? "计算中" : "未启用定时备份");
+  box.innerHTML =
+    `状态：${d.enabled ? "✅ 已启用" : "⏸ 未启用"} ｜ 上次结果：${escapeHtml(d.lastResult || "暂无")}<br>` +
+    `上次执行：${fmt(d.lastRunAt)} ｜ 下次执行：${escapeHtml(next)}`;
+}
+
+async function loadBackupSettings() {
+  try {
+    const res = await authFetch("/api/settings/backup");
+    const d = await res.json();
+    const el = (id) => document.getElementById(id);
+    if (!el("bk-url")) return;
+    el("bk-enabled").checked = !!d.enabled;
+    el("bk-url").value = d.url || "";
+    el("bk-user").value = d.username || "";
+    el("bk-pass").value = "";
+    el("bk-pass").placeholder = d.passwordSet ? "已保存，留空表示不修改" : "未设置";
+    el("bk-clear-pass").checked = false;
+    el("bk-dir").value = d.dir || "/teleagent-backup";
+    el("bk-plain").checked = !!d.plain;
+    el("bk-keep").value = d.keep || 30;
+    const sc = d.schedule || {};
+    el("bk-freq").value = ["daily", "weekly", "monthly", "yearly"].includes(sc.freq) ? sc.freq : "daily";
+    el("bk-weekday").value = String(sc.weekday || 1);
+    el("bk-month").value = sc.month || 1;
+    el("bk-day").value = sc.dayOfMonth || 1;
+    el("bk-hour").value = Number.isFinite(Number(sc.hour)) ? Number(sc.hour) : 3;
+    el("bk-minute").value = Number.isFinite(Number(sc.minute)) ? Number(sc.minute) : 0;
+    el("bk-second").value = Number.isFinite(Number(sc.second)) ? Number(sc.second) : 0;
+    updateBackupFreqUi();
+    renderBackupStatus(d);
+  } catch (e) {
+    // 未登录或接口异常时保持静默
+  }
+}
+
+function collectBackupSettings() {
+  const val = (id) => {
+    const el = document.getElementById(id);
+    return el ? el.value : "";
+  };
+  const num = (id, def) => {
+    const n = Number(val(id));
+    return Number.isFinite(n) ? Math.trunc(n) : def;
+  };
+  const checked = (id) => {
+    const el = document.getElementById(id);
+    return !!(el && el.checked);
+  };
+  const payload = {
+    enabled: checked("bk-enabled"),
+    url: String(val("bk-url") || "").trim(),
+    username: String(val("bk-user") || "").trim(),
+    dir: String(val("bk-dir") || "").trim(),
+    plain: checked("bk-plain"),
+    keep: num("bk-keep", 30),
+    clearPassword: checked("bk-clear-pass"),
+    schedule: {
+      freq: val("bk-freq") || "daily",
+      weekday: num("bk-weekday", 1),
+      month: num("bk-month", 1),
+      dayOfMonth: num("bk-day", 1),
+      hour: num("bk-hour", 3),
+      minute: num("bk-minute", 0),
+      second: num("bk-second", 0),
+    },
+  };
+  const pass = val("bk-pass");
+  if (pass) payload.password = pass;
+  return payload;
+}
+
+async function saveBackupSettings() {
+  const payload = collectBackupSettings();
+  if (payload.enabled && !payload.url) {
+    showToast("启用定时备份前请先填写 WebDAV 地址", "warning");
+    return;
+  }
+  try {
+    showToast("正在保存备份设置...", "info");
+    const res = await authFetch("/api/settings/backup", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || "保存失败");
+    renderBackupStatus(d);
+    const passEl = document.getElementById("bk-pass");
+    if (passEl) {
+      passEl.value = "";
+      passEl.placeholder = d.passwordSet ? "已保存，留空表示不修改" : "未设置";
+    }
+    const clearEl = document.getElementById("bk-clear-pass");
+    if (clearEl) clearEl.checked = false;
+    showToast("✅ 备份设置已保存", "success");
+  } catch (e) {
+    showToast("保存失败: " + e.message, "error");
+  }
+}
+
+async function testWebdavBackup() {
+  try {
+    showToast("正在测试 WebDAV 连接...", "info");
+    const res = await authFetch("/api/settings/backup/test", { method: "POST" });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || "连接失败");
+    showToast(`✅ 连接成功，目录：${d.dirUrl}`, "success");
+  } catch (e) {
+    showToast("连接失败: " + e.message, "error");
+  }
+}
+
+async function runBackupNow() {
+  if (!confirm("立即把当前完整配置导出并上传到 WebDAV 目录？")) return;
+  try {
+    showToast("正在上传备份...", "info");
+    const res = await authFetch("/api/settings/backup/run", { method: "POST" });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || "备份失败");
+    showToast(`✅ ${d.message || "备份已上传"}`, "success");
+    loadBackupSettings();
+  } catch (e) {
+    showToast("备份失败: " + e.message, "error");
+    loadBackupSettings();
+  }
 }
 
 async function exportConfigJson() {
@@ -4516,7 +4673,7 @@ async function exportConfigJson() {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `teleagent-backup-${new Date().toISOString().substring(0, 10)}.json`;
+    a.download = backupStampName();
     document.body.appendChild(a);
     a.click();
     a.remove();

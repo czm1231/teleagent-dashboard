@@ -13,6 +13,8 @@ const Notifier = require('./lib/notifier');
 const { DashboardAuth } = require('./lib/dashauth');
 const AccountManager = require('./lib/accounts');
 const Backup = require('./lib/backup');
+const WebDAV = require('./lib/webdav');
+const { BackupJob } = require('./lib/backupJob');
 const { accountView, dashboardStatus } = require('./lib/views');
 const { todayCST } = require('./lib/runtime');
 
@@ -28,6 +30,9 @@ const notifier = new Notifier(store, logbus);
 const auth = new DashboardAuth(store, logbus);
 const manager = new AccountManager({ store, logbus, notifier });
 manager.start();
+
+const backupJob = new BackupJob({ store, logbus, notifier });
+backupJob.start();
 
 function json(res, data, code = 200) {
   const body = JSON.stringify(data);
@@ -503,6 +508,68 @@ const server = http.createServer(async (req, res) => {
           success: true,
           ...r,
           message: `已还原到 ${name}：当前 ${r.accounts} 个账号${r.reload.started ? `，${r.reload.started} 个账号保活已启动` : ''}${r.reload.pendingLogin ? `，${r.reload.pendingLogin} 个账号正在自动登录` : ''}`,
+        });
+      } catch (e) {
+        return json(res, { error: e.message }, 400);
+      }
+    }
+
+    // ---------- WebDAV 定时备份 ----------
+    if (p === '/api/settings/backup') {
+      const s = requireAuth(req, res, parsed); if (!s) return;
+      if (req.method === 'GET') return json(res, backupJob.status());
+      const body = await readBody(req);
+      const cur = store.settings.backup || {};
+      const sc = body.schedule || {};
+      const num = (v, d) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : d);
+      const freq = ['daily', 'weekly', 'monthly', 'yearly'].includes(sc.freq) ? sc.freq : 'daily';
+      const next = {
+        ...cur,
+        enabled: !!body.enabled,
+        url: String(body.url || '').trim(),
+        username: String(body.username || '').trim(),
+        // 空密码表示不修改，clearPassword 才真正清空
+        password: typeof body.password === 'string' && body.password && !body.clearPassword ? store.encrypt(body.password) : (body.clearPassword ? '' : (cur.password || '')),
+        dir: String(body.dir || '').trim(),
+        plain: !!body.plain,
+        keep: Math.min(500, Math.max(1, num(body.keep, 30))),
+        schedule: {
+          freq,
+          month: num(sc.month, 1),
+          dayOfMonth: num(sc.dayOfMonth, 1),
+          weekday: num(sc.weekday, 1),
+          hour: num(sc.hour, 3),
+          minute: num(sc.minute, 0),
+          second: num(sc.second, 0),
+        },
+      };
+      store.settings.backup = next;
+      store.save();
+      backupJob.nextAt = next.enabled ? require('./lib/backupJob').computeNext(new Date(), next.schedule) : null;
+      logbus.push('System', `WebDAV 备份设置已保存（${next.enabled ? '已启用定时备份' : '已关闭定时备份'}）`);
+      return json(res, { success: true, ...backupJob.status() });
+    }
+    if (p === '/api/settings/backup/test' && req.method === 'POST') {
+      const s = requireAuth(req, res, parsed); if (!s) return;
+      const cfg = store.settings.backup || {};
+      try {
+        const r = await WebDAV.test(cfg.url, cfg.dir, { user: cfg.username || '', pass: store.decrypt(cfg.password || '') });
+        logbus.push('Backup', `WebDAV 连通性测试通过：${r.dirUrl}`);
+        return json(res, { success: true, dirUrl: r.dirUrl });
+      } catch (e) {
+        logbus.push('Backup', `WebDAV 连通性测试失败: ${e.message}`, 'error');
+        return json(res, { error: e.message }, 400);
+      }
+    }
+    if (p === '/api/settings/backup/run' && req.method === 'POST') {
+      const s = requireAuth(req, res, parsed); if (!s) return;
+      try {
+        const r = await backupJob.run('manual');
+        const cfg = store.settings.backup;
+        return json(res, {
+          success: true,
+          ...r,
+          message: `备份已上传：${r.file}（${r.size} KB${r.removed ? `，清理 ${r.removed} 份旧备份` : ''}）→ ${cfg.dir || '/'}`,
         });
       } catch (e) {
         return json(res, { error: e.message }, 400);
