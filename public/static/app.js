@@ -4704,22 +4704,40 @@ async function testWebdavBackup() {
   }
 }
 
-async function runBackupNow() {
-  const urlEl = document.getElementById("bk-url");
-  if (!(urlEl && String(urlEl.value || "").trim())) {
-    showToast("请先填写 WebDAV 地址并保存", "warning");
+async function saveAndRunBackup() {
+  const payload = collectBackupSettings();
+  if (!payload.url) {
+    showToast("请先填写 WebDAV 地址", "warning");
     return;
   }
-  if (!confirm("立即把当前完整配置导出并上传到 WebDAV 目录？\n\n使用已保存的 WebDAV 设置，表单里未保存的改动不会生效。")) return;
+  if (!/^https?:\/\//i.test(payload.url)) {
+    showToast("WebDAV 地址要以 http:// 或 https:// 开头", "warning");
+    return;
+  }
+  if (!confirm("保存当前 WebDAV 设置，并立即导出一份完整配置上传到该目录？")) return;
   try {
+    // 先保存表单（地址/账号/密码/目录/计划），再用保存后的配置上传
+    showToast("正在保存设置...", "info");
+    const saveRes = await authFetch("/api/settings/backup", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const saved = await saveRes.json();
+    if (!saveRes.ok) throw new Error(saved.error || "保存失败");
+    afterBackupSaved(saved);
     showToast("正在上传备份...", "info");
     const res = await authFetch("/api/settings/backup/run", { method: "POST" });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || "备份失败");
-    showToast(`✅ ${d.message || "备份已上传"}`, "success");
+    const keepMsg = backupKeepNotice();
+    showToast(
+      `✅ ${d.message || "备份已上传"}${keepMsg ? `（${keepMsg}）` : ""}`,
+      keepMsg ? "warning" : "success"
+    );
     loadBackupSettings();
   } catch (e) {
-    showToast("备份失败: " + e.message, "error");
+    showToast("保存并备份失败: " + e.message, "error");
     loadBackupSettings();
   }
 }
