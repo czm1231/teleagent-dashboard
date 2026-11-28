@@ -4620,34 +4620,63 @@ async function saveBackupSettings() {
     });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || "保存失败");
-    renderBackupStatus(d);
-    const passEl = document.getElementById("bk-pass");
-    if (passEl) {
-      passEl.value = "";
-      passEl.placeholder = d.passwordSet ? "已保存，留空表示不修改" : "未设置";
-    }
-    const clearEl = document.getElementById("bk-clear-pass");
-    if (clearEl) clearEl.checked = false;
+    afterBackupSaved(d);
     showToast("✅ 备份设置已保存", "success");
   } catch (e) {
     showToast("保存失败: " + e.message, "error");
   }
 }
 
+// 保存成功后统一收尾：刷新状态行、清空密码框并更新提示
+function afterBackupSaved(d) {
+  renderBackupStatus(d);
+  const passEl = document.getElementById("bk-pass");
+  if (passEl) {
+    passEl.value = "";
+    passEl.placeholder = d.passwordSet ? "已保存，留空表示不修改" : "未设置";
+  }
+  const clearEl = document.getElementById("bk-clear-pass");
+  if (clearEl) clearEl.checked = false;
+}
+
 async function testWebdavBackup() {
+  const payload = collectBackupSettings();
+  if (!payload.url) {
+    showToast("请先填写 WebDAV 地址", "warning");
+    return;
+  }
+  if (!/^https?:\/\//i.test(payload.url)) {
+    showToast("WebDAV 地址要以 http:// 或 https:// 开头", "warning");
+    return;
+  }
   try {
+    // 先保存表单里的地址/账号/密码，再用保存后的配置去连，避免测试用的是旧配置
+    showToast("正在保存设置...", "info");
+    const saveRes = await authFetch("/api/settings/backup", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const saved = await saveRes.json();
+    if (!saveRes.ok) throw new Error(saved.error || "保存失败");
+    afterBackupSaved(saved);
     showToast("正在测试 WebDAV 连接...", "info");
     const res = await authFetch("/api/settings/backup/test", { method: "POST" });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || "连接失败");
-    showToast(`✅ 连接成功，目录：${d.dirUrl}`, "success");
+    showToast(`✅ 已保存，连接成功，目录：${d.dirUrl}`, "success");
   } catch (e) {
-    showToast("连接失败: " + e.message, "error");
+    showToast("保存并测试失败: " + e.message, "error");
   }
 }
 
 async function runBackupNow() {
-  if (!confirm("立即把当前完整配置导出并上传到 WebDAV 目录？")) return;
+  const urlEl = document.getElementById("bk-url");
+  if (!(urlEl && String(urlEl.value || "").trim())) {
+    showToast("请先填写 WebDAV 地址并保存", "warning");
+    return;
+  }
+  if (!confirm("立即把当前完整配置导出并上传到 WebDAV 目录？\n\n使用已保存的 WebDAV 设置，表单里未保存的改动不会生效。")) return;
   try {
     showToast("正在上传备份...", "info");
     const res = await authFetch("/api/settings/backup/run", { method: "POST" });
