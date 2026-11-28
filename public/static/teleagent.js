@@ -578,15 +578,20 @@
     setTimeout(() => { window.taActLoad().catch(() => {}); if (typeof loadAccounts === 'function') loadAccounts(true); }, 4000);
   };
 
+  // 活动中心入口放在顶栏「添加云电脑」右边，不再用右下角悬浮球（会挡住账号卡片）
   function injectActivityButton() {
-    if ($('ta-act-fab')) return;
+    const anchor = document.querySelector('#logged-actions-group > .btn.btn-primary');
+    if (!anchor) return;
+    const cur = $('ta-act-fab');
+    if (cur && cur.previousElementSibling === anchor && cur.parentElement === anchor.parentElement) return;
+    if (cur) cur.remove();
     const b = document.createElement('button');
     b.id = 'ta-act-fab';
     b.className = 'btn btn-sm';
-    b.style.cssText = 'position:fixed;right:16px;bottom:64px;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.15);';
+    b.style.cssText = 'flex-shrink:0;white-space:nowrap;';
     b.textContent = '🎁 活动中心';
     b.onclick = () => window.openActivity();
-    document.body.appendChild(b);
+    anchor.insertAdjacentElement('afterend', b);
   }
 
   function boot() {
