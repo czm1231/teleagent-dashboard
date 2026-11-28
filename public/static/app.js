@@ -3993,6 +3993,40 @@ async function saveSettings() {
 }
 
 // 8.5 个人消息通知推送设置 (所有用户通用)
+// 通知事件类型：与后端 lib/notifier.js 的 EVENT_TYPES 保持一致
+const USER_NOTIFY_EVENTS = [
+  { key: "down", label: "云电脑掉线（正在拉起）" },
+  { key: "up", label: "云电脑已自动恢复" },
+  { key: "keepaliveFail", label: "保活失败" },
+  { key: "logout", label: "登录失效" },
+  { key: "pointsOk", label: "每日积分领取成功" },
+  { key: "pointsFail", label: "每日积分领取失败" },
+  { key: "restart", label: "平台重启已下发" },
+  { key: "rebuild", label: "重置云电脑已下发" },
+  { key: "restartPlan", label: "定时重启执行" },
+  { key: "restartPlanFail", label: "定时重启失败" },
+];
+
+function renderUserNotifyEvents(events) {
+  const box = document.getElementById("user-notify-event-list");
+  if (!box) return;
+  box.innerHTML = USER_NOTIFY_EVENTS.map((e) => {
+    const on = !events || events[e.key] !== false;
+    return `<label style="display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer;">
+      <input type="checkbox" data-notify-event="${e.key}"${on ? " checked" : ""}>
+      <span>${e.label}</span>
+    </label>`;
+  }).join("");
+}
+
+function collectUserNotifyEvents() {
+  const out = {};
+  document.querySelectorAll("[data-notify-event]").forEach((el) => {
+    out[el.getAttribute("data-notify-event")] = !!el.checked;
+  });
+  return out;
+}
+
 async function openUserNotifyModal() {
   try {
     const res = await authFetch("/api/user/notify");
@@ -4020,6 +4054,7 @@ async function openUserNotifyModal() {
     if (document.getElementById("user-notify-content-tpl")) {
       document.getElementById("user-notify-content-tpl").value = notify.customContentTemplate || "";
     }
+    renderUserNotifyEvents(notify.events);
     onUserNotifyChannelChange(false);
     openModal("user-notify-modal");
   } catch (e) {
@@ -4137,7 +4172,8 @@ async function saveUserNotify() {
     webhookUrl: document.getElementById("user-notify-token") ? document.getElementById("user-notify-token").value.trim() : "",
     secret: document.getElementById("user-notify-secret") ? document.getElementById("user-notify-secret").value.trim() : "",
     customTitleTemplate: document.getElementById("user-notify-title-tpl") ? document.getElementById("user-notify-title-tpl").value.trim() : "",
-    customContentTemplate: document.getElementById("user-notify-content-tpl") ? document.getElementById("user-notify-content-tpl").value.trim() : ""
+    customContentTemplate: document.getElementById("user-notify-content-tpl") ? document.getElementById("user-notify-content-tpl").value.trim() : "",
+    events: collectUserNotifyEvents(),
   };
 
   try {

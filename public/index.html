@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>TeleAgent 云电脑多账号保活中心</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261128b">
+  <link rel="stylesheet" href="/static/style.css?v=20261128c">
 </head>
 <body>
   <div class="container">
@@ -653,6 +653,11 @@
           <textarea class="form-control" id="user-notify-content-tpl" rows="2" placeholder="{content}"></textarea>
           <div class="form-text">支持插值变量：<code>{title}</code>、<code>{content}</code>、<code>{account}</code>、<code>{task}</code>、<code>{status}</code>、<code>{time}</code></div>
         </div>
+        <div class="form-group">
+          <label>通知类型（勾选需要推送的事件）</label>
+          <div id="user-notify-event-list" style="display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:#fff;"></div>
+          <div class="form-text">未勾选的类型不会推送。每日积分领取会等所有账号领完后合并成一条通知，只要有一个账号失败就按「领取失败」推送。</div>
+        </div>
         <div style="display:flex; justify-content:flex-end; margin-top:4px;">
           <button class="btn btn-sm btn-success" type="button" onclick="testUserNotify()">📨 立即测试推送</button>
         </div>
@@ -1028,7 +1033,7 @@
   <!-- Toast 浮动提示容器 -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script src="/static/app.js?v=20261128b"></script>
+  <script src="/static/app.js?v=20261128c"></script>
   <script src="/static/teleagent.js"></script>
 </body>
 </html>
