@@ -248,7 +248,13 @@ async function loadStatus() {
     const res = await authFetch("/api/status");
     const data = await res.json();
     document.getElementById("stat-total").innerText = data.accountsTotal || 0;
-    document.getElementById("stat-online").innerText = data.onlineKeepAlive || 0;
+    const onlineEl = document.getElementById("stat-online");
+    onlineEl.innerText = data.onlineKeepAlive || 0;
+    // 平台系统繁忙（503/500）时账号在自动重试，不是真的掉线，标注出来避免误会
+    const busyCnt = data.busyKeepAlive || 0;
+    const onlineLabel = onlineEl.parentElement && onlineEl.parentElement.querySelector(".stat-label");
+    if (onlineLabel) onlineLabel.innerText = busyCnt ? `保活在线状态（${busyCnt} 台平台繁忙重试中）` : "保活在线状态";
+    onlineEl.title = busyCnt ? `${busyCnt} 个账号遇到平台系统繁忙（503/500），正在自动退避重试` : "";
     document.getElementById("stat-signed").innerText = data.signedToday || 0;
     document.getElementById("stat-points").innerText = data.totalEarnedPoints || 0;
     cachedPointsDetails = data.pointsDetails || [];
@@ -1280,7 +1286,9 @@ function buildAccountCardElement(acc, slotIndex) {
     desktopId: m.desktopId || acc.stats?.desktopId || '',
     desktopCode: acc.stats?.desktopId ? String(acc.stats.desktopId).slice(-6) : '',
     desktopName: m.desktopName || '天翼云电脑',
-    useStatusText: (acc.stats?.keepAliveStatus === 'online' || m.status === 'online') ? '运行中' : '就绪',
+    useStatusText: (acc.stats?.keepAliveStatus === 'online' || m.status === 'online')
+      ? '运行中'
+      : (acc.stats?.keepAliveStatus === 'busy' || m.status === 'busy' ? '平台繁忙' : '就绪'),
     flavorName: '标准版'
   }];
 
